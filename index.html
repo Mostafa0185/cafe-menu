@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منيو المطعم والكافيه</title>
+    <style>
+        :root {
+            --bg: #121212;
+            --card: #1e1e1e;
+            --accent: #f59e0b;
+            --text: #ffffff;
+            --muted: #a1a1aa;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding-bottom: 90px; }
+        header {
+            background: linear-gradient(135deg, #1f1f1f, #000);
+            padding: 25px 15px;
+            text-align: center;
+            border-bottom: 2px solid var(--accent);
+        }
+        header h1 { margin: 0; color: var(--accent); font-size: 26px; }
+        header p { margin: 5px 0 0; color: var(--muted); font-size: 14px; }
+        .tabs {
+            display: flex; gap: 10px; overflow-x: auto; padding: 15px;
+            position: sticky; top: 0; background: var(--bg); z-index: 10;
+        }
+        .tab {
+            background: var(--card); color: var(--text); border: 1px solid #333;
+            padding: 8px 18px; border-radius: 20px; cursor: pointer; white-space: nowrap;
+        }
+        .tab.active { background: var(--accent); color: #000; font-weight: bold; border-color: var(--accent); }
+        .menu-grid { display: grid; gap: 12px; padding: 0 15px; max-width: 600px; margin: auto; }
+        .item {
+            background: var(--card); padding: 15px; border-radius: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid #2a2a2a;
+        }
+        .item-info h3 { margin: 0 0 5px; font-size: 17px; }
+        .item-info p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+        .price { color: var(--accent); font-weight: bold; font-size: 16px; }
+        .controls { display: flex; align-items: center; gap: 10px; }
+        .btn {
+            background: var(--accent); color: #000; border: none; width: 32px; height: 32px;
+            border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer;
+        }
+        .btn-minus { background: #333; color: #fff; }
+        .cart-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: #18181b;
+            padding: 15px; border-top: 2px solid var(--accent);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .order-btn {
+            background: #22c55e; color: #fff; border: none; padding: 12px 22px;
+            border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer;
+        }
+        .modal {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            justify-content: center; align-items: center; padding: 15px; z-index: 100;
+        }
+        .modal-content {
+            background: var(--card); padding: 20px; border-radius: 15px; width: 100%; max-width: 400px;
+        }
+        input, textarea {
+            width: 100%; padding: 10px; margin: 8px 0 15px; border-radius: 8px;
+            border: 1px solid #444; background: #121212; color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <!-- عدل اسم المكان والوصف من هنا -->
+    <h1>اسم المطعم والكافيه</h1>
+    <p>أهلاً بيكم.. اطلب أوردرك من مكانك</p>
+</header>
+
+<div class="tabs" id="tabs"></div>
+<div class="menu-grid" id="menu"></div>
+
+<div class="cart-bar">
+    <div>
+        <div style="font-size: 13px; color: var(--muted);">الإجمالي</div>
+        <div style="font-size: 20px; font-weight: bold; color: var(--accent);"><span id="total">0</span> ج.م</div>
+    </div>
+    <button class="order-btn" onclick="openModal()">إتمام الطلب 📲</button>
+</div>
+
+<div class="modal" id="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0;">تأكيد الأوردر</h3>
+        <label>رقم الترابيزة أو اسمك:</label>
+        <input type="text" id="tableNum" placeholder="مثال: ترابيزة 4">
+        <label>ملاحظات إضافية (اختياري):</label>
+        <textarea id="notes" rows="2" placeholder="مثال: القهوة زيادة، بدون بصل..."></textarea>
+        <button class="order-btn" style="width:100%;" onclick="sendWhatsApp()">إرسال على واتساب ✅</button>
+        <button onclick="closeModal()" style="width:100%; margin-top:8px; background:transparent; color:#aaa; border:none; padding:8px; cursor:pointer;">إلغاء</button>
+    </div>
+</div>
+
+<script>
+    // 1. حط رقم واتساب صاحبك هنا (بصيغة دولية بدون +)
+    const WHATSAPP_NUMBER = "201000000000";
+
+    // 2. عدل الأقسام والأصناف والأسعار من هنا براحتك
+    const menuData = [
+        { id: 1, category: "مشروبات ساخنة", name: "قهوة تركي", desc: "سادة / مظبوط / زيادة", price: 25 },
+        { id: 2, category: "مشروبات ساخنة", name: "نسكافيه بلاك", desc: "مع حليب أو بدون", price: 35 },
+        { id: 3, category: "مشروبات باردة", name: "آيس لاتيه", desc: "إسبريسو مع حليب مثلج", price: 55 },
+        { id: 4, category: "مشروبات باردة", name: "عصير مانجو فريش", desc: "طبيعي 100%", price: 45 },
+        { id: 5, category: "ساندوتشات", name: "شاورما سوري", desc: "تومية ومخلل وبطاطس", price: 75 },
+        { id: 6, category: "ساندوتشات", name: "برجر كلاسيك", desc: "قطعة لحم مشوي مع جبنة", price: 95 },
+        { id: 7, category: "حلويات", name: "وافل نوتيلا", desc: "مع قطع موز وفراولة", price: 65 }
+    ];
+
+    let cart = {};
+    let currentCategory = "الكل";
+
+    function renderTabs() {
+        const categories = ["الكل", ...new Set(menuData.map(i => i.category))];
+        document.getElementById("tabs").innerHTML = categories.map(cat =>
+            `<button class="tab ${cat === currentCategory ? 'active' : ''}" onclick="setCategory('${cat}')">${cat}</button>`
+        ).join("");
+    }
+
+    function setCategory(cat) {
+        currentCategory = cat;
+        renderTabs();
+        renderMenu();
+    }
+
+    function renderMenu() {
+        const filtered = currentCategory === "الكل" ? menuData : menuData.filter(i => i.category === currentCategory);
+        document.getElementById("menu").innerHTML = filtered.map(item => `
+            <div class="item">
+                <div class="item-info">
+                    <h3>${item.name}</h3>
+                    <p>${item.desc}</p>
+                    <div class="price">${item.price} ج.م</div>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-minus" onclick="updateCart(${item.id}, -1)">-</button>
+                    <span>${cart[item.id] || 0}</span>
+                    <button class="btn" onclick="updateCart(${item.id}, 1)">+</button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function updateCart(id, change) {
+        cart[id] = (cart[id] || 0) + change;
+        if (cart[id] <= 0) delete cart[id];
+        renderMenu();
+        calcTotal();
+    }
+
+    function calcTotal() {
+        let total = 0;
+        for (let id in cart) {
+            const item = menuData.find(i => i.id == id);
+            total += item.price * cart[id];
+        }
+        document.getElementById("total").innerText = total;
+    }
+
+    function openModal() {
+        if (Object.keys(cart).length === 0) return alert("اختر صنف واحد على الأقل الأول!");
+        document.getElementById("modal").style.display = "flex";
+    }
+
+    function closeModal() {
+        document.getElementById("modal").style.display = "none";
+    }
+
+    function sendWhatsApp() {
+        const table = document.getElementById("tableNum").value.trim();
+        if (!table) return alert("من فضلك اكتب رقم الترابيزة أو اسمك");
+        const notes = document.getElementById("notes").value.trim();
+
+        let msg = `*طلب جديد من المنيو الإلكتروني* 🍽️\n`;
+        msg += `*الترابيزة / العميل:* ${table}\n`;
+        msg += `------------------\n`;
+
+        let total = 0;
+        for (let id in cart) {
+            const item = menuData.find(i => i.id == id);
+            const sub = item.price * cart[id];
+            total += sub;
+            msg += `• ${item.name} (×${cart[id]}) = ${sub} ج.م\n`;
+        }
+
+        msg += `------------------\n`;
+        msg += `*الإجمالي:* ${total} ج.م\n`;
+        if (notes) msg += `*ملاحظات:* ${notes}\n`;
+
+        const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+        window.open(url, "_blank");
+    }
+
+    renderTabs();
+    renderMenu();
+</script>
+</body>
+</html>
